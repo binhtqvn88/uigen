@@ -3,11 +3,11 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { NextRequest } from "next/server";
 
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || "development-secret-key"
-);
+if (!process.env.JWT_SECRET) throw new Error("JWT_SECRET env var is not set");
+const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET);
 
 const COOKIE_NAME = "auth-token";
+const SESSION_DURATION_DAYS = 15;
 
 export interface SessionPayload {
   userId: string;
@@ -16,12 +16,12 @@ export interface SessionPayload {
 }
 
 export async function createSession(userId: string, email: string) {
-  const expiresAt = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000); // 15 days
+  const expiresAt = new Date(Date.now() + SESSION_DURATION_DAYS * 24 * 60 * 60 * 1000);
   const session: SessionPayload = { userId, email, expiresAt };
 
   const token = await new SignJWT({ ...session })
     .setProtectedHeader({ alg: "HS256" })
-    .setExpirationTime("15d")
+    .setExpirationTime(`${SESSION_DURATION_DAYS}d`)
     .setIssuedAt()
     .sign(JWT_SECRET);
 
@@ -46,7 +46,7 @@ export async function getSession(): Promise<SessionPayload | null> {
   try {
     const { payload } = await jwtVerify(token, JWT_SECRET);
     return payload as unknown as SessionPayload;
-  } catch (error) {
+  } catch {
     return null;
   }
 }
@@ -68,7 +68,7 @@ export async function verifySession(
   try {
     const { payload } = await jwtVerify(token, JWT_SECRET);
     return payload as unknown as SessionPayload;
-  } catch (error) {
+  } catch {
     return null;
   }
 }
